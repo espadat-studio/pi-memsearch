@@ -9,6 +9,7 @@ import type { ModelCatalog } from '../src/distillation-model.ts'
 import type { ExecFn, ExecOptions, ExecResult } from '../src/exec.ts'
 import { createMemsearchExtension } from '../src/extension.ts'
 import type { SidecarProcess, SidecarSpawnOptions, SpawnSidecarFn } from '../src/sidecar.ts'
+import { SUBCOMMAND_AT } from './fixtures.ts'
 
 export interface FakeSession {
   sessionId: string
@@ -122,8 +123,12 @@ export function createFakeExec(
   const exec: ExecFn = async (command, args, options) => {
     const call = { args, command, options }
     calls.push(call)
-    if (pins && args.slice(3, 6).join(' ') === 'config get milvus.collection')
+    if (
+      pins
+      && args.slice(SUBCOMMAND_AT, SUBCOMMAND_AT + 3).join(' ') === 'config get milvus.collection'
+    ) {
       return { exitCode: 0, signal: null, stderr: '', stdout: `${pins[options.cwd ?? ''] ?? args.at(-1)}\n` }
+    }
     const step = remaining.shift()
     if (!step) throw new Error(`unexpected exec call: ${command} ${args.join(' ')}`)
     if (step instanceof Error) throw step

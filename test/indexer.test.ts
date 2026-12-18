@@ -13,6 +13,7 @@ import {
   INDEXED_STDOUT,
   okResult,
   STATS_STDOUT,
+  SUBCOMMAND_AT,
   timeoutResult,
   VERSION_STDOUT,
 } from './fixtures.ts'
@@ -26,7 +27,7 @@ import {
   userEntry,
 } from './harness.ts'
 
-const UVX_PREFIX = ['--from', 'memsearch[onnx]>=0.4.28,<0.5', 'memsearch']
+const UVX_PREFIX = ['--from', 'memsearch[onnx]>=0.4.28,<0.5', '--with', 'tokenizers<1', 'memsearch']
 
 function neverCapSleep(ms: number): Promise<void> {
   return ms >= SHUTDOWN_CAP_MS ? new Promise(() => {}) : Promise.resolve()
@@ -41,7 +42,7 @@ function setup(steps: FakeExecStep[], options: SetupOptions & { store?: boolean 
 }
 
 function indexCalls(calls: RecordedCall[]): RecordedCall[] {
-  return calls.filter((call) => call.args[3] === 'index')
+  return calls.filter((call) => call.args[SUBCOMMAND_AT] === 'index')
 }
 
 function notified(step: ExecResult): { done: Promise<void>; step: FakeExecStep } {

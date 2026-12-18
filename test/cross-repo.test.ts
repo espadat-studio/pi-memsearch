@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { test } from 'node:test'
-import type { SearchHit } from '../src/contract.ts'
+import { type SearchHit, UVX_SOURCE_ARGS } from '../src/contract.ts'
 import type { ExecResult } from '../src/exec.ts'
 import { deriveCollection } from '../src/scope.ts'
 import { COMPACT_STDOUT, errResult, MISSING_COLLECTION_STDERRS, okResult, VERSION_STDOUT } from './fixtures.ts'
@@ -94,7 +94,7 @@ test('scope all fans out one search per project, current project first, merged b
     ['-c', deriveCollection(beta)],
   ]
   deepEqual(
-    searches(calls).map((call) => call.args.slice(2)),
+    searches(calls).map((call) => call.args.slice(UVX_SOURCE_ARGS.length)),
     flags.map((flag) => ['memsearch', 'search', '-j', '-k', '5', ...flag, '--', 'redis cache']),
     'the session keeps its default; discovered projects are searched under their resolved names',
   )
@@ -130,7 +130,7 @@ test('scope project behaves exactly like the default single-project search', asy
   const text = await search(tool, ctx, { query: 'redis', scope: 'project' })
 
   equal(calls.length, 2)
-  deepEqual(calls[1]?.args.slice(2), [
+  deepEqual(calls[1]?.args.slice(UVX_SOURCE_ARGS.length), [
     'memsearch',
     'search',
     '-j',

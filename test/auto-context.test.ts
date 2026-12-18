@@ -60,8 +60,8 @@ test('spawns the sidecar eagerly at session start via uvx with the pinned spec',
   equal(harness.spawns.length, 1)
   const spawn = harness.spawns[0]
   equal(spawn?.command, 'uvx')
-  deepEqual(spawn?.args.slice(0, 3), ['--from', MEMSEARCH_SPEC, 'python'])
-  const script = spawn?.args[3] ?? ''
+  deepEqual(spawn?.args.slice(0, 5), ['--from', MEMSEARCH_SPEC, '--with', 'tokenizers<1', 'python'])
+  const script = spawn?.args.at(-1) ?? ''
   ok(script.endsWith('sidecar.py'), `expected the sidecar script, got ${script}`)
   ok(existsSync(script), 'the spawned script ships with the package')
   equal(spawn?.options.cwd, harness.root)

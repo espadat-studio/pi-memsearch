@@ -1,8 +1,9 @@
 import { equal } from 'node:assert/strict'
-import { MEMSEARCH_SPEC } from '../src/contract.ts'
+import { UVX_SOURCE_ARGS } from '../src/contract.ts'
 import type { ExecResult } from '../src/exec.ts'
 
-export const UVX_PREFIX = ['--from', MEMSEARCH_SPEC, 'memsearch']
+export const UVX_PREFIX = [...UVX_SOURCE_ARGS, 'memsearch']
+export const SUBCOMMAND_AT = UVX_PREFIX.length
 
 export const DAY_FILE = `
 ## Session 22:41
@@ -189,7 +190,10 @@ export function enoentError(): Error {
 }
 
 export function unpinnedCollection(call: { args: string[] }): Promise<ExecResult> {
-  equal(call.args.slice(3, 6).join(' '), 'config get milvus.collection')
+  equal(
+    call.args.slice(SUBCOMMAND_AT, SUBCOMMAND_AT + 3).join(' '),
+    'config get milvus.collection',
+  )
   return Promise.resolve(okResult(`${call.args.at(-1)}\n`))
 }
 

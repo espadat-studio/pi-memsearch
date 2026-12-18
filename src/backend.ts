@@ -2,7 +2,6 @@ import {
   type ExpandedSection,
   isLockContention,
   isMissingCollection,
-  MEMSEARCH_SPEC,
   parseChunkCount,
   parseCompactSummary,
   parseExpandedSection,
@@ -14,6 +13,7 @@ import {
   type SearchHit,
   type SkillsStatus,
   type SummarizeConfig,
+  UVX_SOURCE_ARGS,
 } from './contract.ts'
 import type { ExecFn, ExecResult } from './exec.ts'
 import type { CollectionRef } from './scope.ts'
@@ -130,7 +130,7 @@ export function createBackend(deps: BackendDeps): Backend {
       for (let attempt = 0;; attempt++) {
         const result = await deps.exec(
           'uvx',
-          ['--from', MEMSEARCH_SPEC, 'memsearch', ...args],
+          [...UVX_SOURCE_ARGS, 'memsearch', ...args],
           {
             timeoutMs,
             ...(options.cwd === undefined ? {} : { cwd: options.cwd }),

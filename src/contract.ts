@@ -1,5 +1,11 @@
 export const MEMSEARCH_SPEC = 'memsearch[onnx]>=0.4.28,<0.5'
 
+// tokenizers 1.0 removed enable_padding, which memsearch's onnx embedder calls
+// (zilliztech/memsearch#952). Drop once the spec floor includes the fix.
+export const TOKENIZERS_CONSTRAINT = 'tokenizers<1'
+
+export const UVX_SOURCE_ARGS = ['--from', MEMSEARCH_SPEC, '--with', TOKENIZERS_CONSTRAINT]
+
 // Python picks its pipe encoding from the locale, so an explicitly non-UTF-8 locale fails any
 // accented recall or compaction. memsearch reconfigures only its CLI's stdout and stderr; the
 // sidecar is pi's own script and reads queries from stdin, so force UTF-8 on every child stream.

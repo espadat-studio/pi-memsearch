@@ -1,6 +1,7 @@
 import type { ExtensionContext, ToolDefinition } from '@earendil-works/pi-coding-agent'
 import { deepEqual, equal, match, ok, rejects, throws } from 'node:assert/strict'
 import { test } from 'node:test'
+import { UVX_SOURCE_ARGS } from '../src/contract.ts'
 import { createMemsearchExtension } from '../src/extension.ts'
 import { deriveCollection } from '../src/scope.ts'
 import {
@@ -37,7 +38,7 @@ test('returns scored chunks for the default top-k of 5', async () => {
 
   const text = await search(tool, ctx, { query: 'redis cache' })
 
-  deepEqual(calls[1]?.args.slice(2), [
+  deepEqual(calls[1]?.args.slice(UVX_SOURCE_ARGS.length), [
     'memsearch',
     'search',
     '-j',

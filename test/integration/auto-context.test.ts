@@ -1,7 +1,7 @@
 import { deepEqual, equal, match, ok } from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { MEMSEARCH_SPEC } from '../../src/contract.ts'
+import { UVX_SOURCE_ARGS } from '../../src/contract.ts'
 import { execProcess } from '../../src/exec.ts'
 import { indexStatePath, readIndexState } from '../../src/index-state.ts'
 import { spawnSidecarProcess } from '../../src/sidecar.ts'
@@ -31,7 +31,7 @@ describe('sidecar contract against the pinned memsearch', { skip: SKIP_UNLESS_GA
   test('the memsearch internals the sidecar imports resolve inside the pinned environment', async () => {
     const result = await execProcess(
       'uvx',
-      ['--from', MEMSEARCH_SPEC, 'python', SIDECAR_SCRIPT, '--probe'],
+      [...UVX_SOURCE_ARGS, 'python', SIDECAR_SCRIPT, '--probe'],
       { timeoutMs: 180_000 },
     )
     equal(result.exitCode, 0, `probe failed:\n${result.stderr}`)
@@ -116,7 +116,7 @@ describe('auto-context against real memsearch', { skip: SKIP_UNLESS_GATED }, () 
   test('a never-indexed collection yields empty hits, not an error', async () => {
     const proc = spawnSidecarProcess(
       'uvx',
-      ['--from', MEMSEARCH_SPEC, 'python', SIDECAR_SCRIPT],
+      [...UVX_SOURCE_ARGS, 'python', SIDECAR_SCRIPT],
       { cwd: live.home },
     )
     try {
