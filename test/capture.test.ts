@@ -528,3 +528,15 @@ test('config list output without plugins.pi.summarize fails loudly as drift', as
     /distillation failed: memsearch config list JSON output drifted: plugins\.pi is not an object/,
   )
 })
+
+test('a failed config read is not cached, so the next capture reads again', async () => {
+  const branch = [userEntry('u1', 'first'), assistantEntry('a1', 'one')]
+  const { memsearchCalls, requests, settle } = setup({ branch, configList: errResult(1, 'Configuration error\n') })
+
+  await settle()
+  branch.push(userEntry('u2', 'second'), assistantEntry('a2', 'two'))
+  await settle()
+
+  equal(memsearchCalls.filter((call) => call.args[0] === 'config').length, 2)
+  equal(requests.length, 0)
+})

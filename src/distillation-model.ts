@@ -16,8 +16,8 @@ export function resolveDistillationModel(
   { catalog, configModel, env, sessionModel }: DistillationModelOptions,
 ): Model<Api> {
   const override = env['PI_MEMSEARCH_CAPTURE_MODEL']
-  if (override) return resolveOverride(catalog, override, 'PI_MEMSEARCH_CAPTURE_MODEL')
-  if (configModel) return resolveOverride(catalog, configModel, 'plugins.pi.summarize.model')
+  if (override) return resolveReference(catalog, override, 'PI_MEMSEARCH_CAPTURE_MODEL')
+  if (configModel) return resolveReference(catalog, configModel, 'plugins.pi.summarize.model')
 
   const cheapest = catalog
     .getAvailable()
@@ -28,12 +28,12 @@ export function resolveDistillationModel(
   throw new Error('no model available for distillation: no session model and no PI_MEMSEARCH_CAPTURE_MODEL set')
 }
 
-function resolveOverride(catalog: ModelCatalog, override: string, source: string): Model<Api> {
-  const slash = override.indexOf('/')
+function resolveReference(catalog: ModelCatalog, reference: string, source: string): Model<Api> {
+  const slash = reference.indexOf('/')
   const model = slash === -1
-    ? catalog.getAvailable().find((candidate) => candidate.id === override)
-    : catalog.find(override.slice(0, slash), override.slice(slash + 1))
-  if (!model) throw new Error(`capture model '${override}' not found in the model registry (set by ${source})`)
+    ? catalog.getAvailable().find((candidate) => candidate.id === reference)
+    : catalog.find(reference.slice(0, slash), reference.slice(slash + 1))
+  if (!model) throw new Error(`capture model '${reference}' not found in the model registry (set by ${source})`)
   return model
 }
 

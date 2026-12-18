@@ -12,7 +12,7 @@ import type { SummarizeConfig } from './contract.ts'
 import { resolveDistillationModel } from './distillation-model.ts'
 import { extractExchange, passesHardGates } from './exchange.ts'
 import { appendMemoryEntry } from './memory-file.ts'
-import { deriveCollection, resolveProjectScope } from './scope.ts'
+import { deriveCollection, resolveProjectScope, resolveRepositoryDir } from './scope.ts'
 
 export const DISTILLATION_SYSTEM_PROMPT = `You distill one coding-agent exchange into long-term memory notes.
 Write 2-10 markdown bullets ("- "), third person, past tense, in the user's primary language from the exchange.
@@ -78,28 +78,24 @@ export function registerCapture(pi: ExtensionAPI, deps: CaptureDeps): void {
     const complete = deps.complete ?? defaultComplete(ctx)
 
     const cwd = ctx.cwd
+    const repositoryDir = resolveRepositoryDir(cwd)
     deps.schedule(async () => {
       const signal = deps.shutdownSignal()
       let content: string
       try {
-        const config = await deps.backend.summarizeConfig(deriveCollection(scope.dir), cwd, { signal })
+        const config = await deps.backend.summarizeConfig(deriveCollection(scope.dir), repositoryDir, { signal })
         if (!config.enabled) return
-        content = usesManagedSummarize(config, deps.env)
-          ? requireText(await deps.backend.summarize(transcript, cwd, { signal }))
-          : await distill(
-            complete,
-            {
-              model: resolveDistillationModel({
-                catalog: ctx.modelRegistry,
-                configModel: config.model,
-                env: deps.env,
-                sessionModel: ctx.model,
-              }),
-              transcript,
-            },
-            deps.distillationTimeoutMs,
-            signal,
-          )
+        if (usesManagedSummarize(config, deps.env))
+          content = requireText(await deps.backend.summarize(transcript, repositoryDir, { signal }))
+        else {
+          const model = resolveDistillationModel({
+            catalog: ctx.modelRegistry,
+            configModel: config.model,
+            env: deps.env,
+            sessionModel: ctx.model,
+          })
+          content = await distill(complete, { model, transcript }, deps.distillationTimeoutMs, signal)
+        }
       } catch (error) {
         content = diagnosticMarker(error)
       }

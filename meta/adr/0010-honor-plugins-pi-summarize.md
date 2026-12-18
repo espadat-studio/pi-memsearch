@@ -4,6 +4,10 @@
 
 pi reads `[plugins.pi]` once per process and project directory, via `config list --json-output --default-collection <derived>`. It honors the `summarize` keys with the official meanings: `enabled = false` writes no entry, `model` picks the distillation model, and a named `provider` routes distillation through `memsearch summarize --plugin pi`. `PI_MEMSEARCH_*` env vars win on conflict. A set `PI_MEMSEARCH_CAPTURE_MODEL` keeps distillation native, whatever `provider` names. The `MEMSEARCH_SPEC` floor rises to `>=0.4.28` instead of probing, as in ADR 0008.
 
+`enabled = false` is a second user veto beside `PI_MEMSEARCH_CAPTURE=off`, amending ADR 0002's single veto. Either one turns automatic capture off.
+
+The config read needs memsearch, so with the backend unavailable capture writes the diagnostic marker instead of a native distillation. The anchor still lands, so the exchange stays recoverable through L3 recall.
+
 Three divergences are deliberate. Do not "restore parity" on any of them:
 
 - **No fallback.** If the config read fails, the managed `summarize` call fails, or a configured `model` is missing, that capture writes the `distillation failed:` diagnostic marker. The official plugin falls back to defaults or to the session model. That hides misconfiguration behind entries that look fine, and pi fails fast instead.

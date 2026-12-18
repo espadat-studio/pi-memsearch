@@ -69,7 +69,7 @@ Every settled exchange passes two gates before distillation:
 
 Capture listens on `agent_settled` and `agent_end` (`src/capture.ts`): pi marks a settled exchange with the former, while pi-family runtimes may dispatch only the latter. Whichever fires first claims the exchange by entry id, so hosts that dispatch both distill once. An `agent_end` that reports `willRetry` is skipped — that attempt is dead and its retry settles on its own.
 
-What passes is distilled in the background. The task first reads `[plugins.pi.summarize]` with `config list --json-output --default-collection <derived>`, run at the session's directory and memoized per directory for the life of the process. `enabled = false` ends the task with no entry. Then the path: `PI_MEMSEARCH_CAPTURE_MODEL` keeps distillation native with that model; else a named `provider` pipes the exchange to `memsearch summarize --plugin pi --agent-name Pi` on the backend queue, with a 60 s timeout; else `summarize.model` picks the native model; else the cheapest model of the session's provider (`src/distillation-model.ts`). Automatic memory therefore does not inflate the bill. Precedence and the keys pi does not honor: [configuration](/configuration/#pluginspisummarize).
+What passes is distilled in the background. The task first reads `[plugins.pi.summarize]` with `config list --json-output --default-collection <derived>`, run at the session's directory and memoized per directory for the life of the process. `enabled = false` ends the task with no entry. Then the path: `PI_MEMSEARCH_CAPTURE_MODEL` keeps distillation native with that model; else a named `provider` pipes the exchange to `memsearch summarize --plugin pi --agent-name Pi` on the backend queue, with a `SUMMARIZE_TIMEOUT_MS` (`60000`, `src/backend.ts`) timeout that starts when the call leaves the queue; else `summarize.model` picks the native model; else the cheapest model of the session's provider (`src/distillation-model.ts`). Automatic memory therefore does not inflate the bill. Precedence and the keys pi does not honor: [configuration](/configuration/#pluginspisummarize).
 
 A failed config read, a failed or timed-out distillation, or a configured model missing from the registry writes a diagnostic marker with the session anchor intact. No path falls back to another. The exchange is never dropped. See [ADR 0002](https://github.com/espadat-studio/pi-memsearch/blob/master/meta/adr/0002-maximal-capture.md) for why capture is maximal.
 
@@ -190,12 +190,13 @@ Milvus Lite allows a single client at a time, so every memsearch invocation goes
 
 A missing `uv` or memsearch never breaks a session:
 
-| Surface                                            | Without the backend                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------------------- |
-| Capture, `memory_write`                            | Still append to the daily memory file; the stable snapshot still reads it |
-| `memory_search`, `memory_expand`, `memory_compact` | Return install instructions, not an error                                 |
-| `memory_transcript`                                | Unaffected, a pure file read                                              |
-| Auto-context                                       | No injection; the prompt proceeds                                         |
+| Surface                                            | Without the backend                                                        |
+| -------------------------------------------------- | -------------------------------------------------------------------------- |
+| Capture                                            | Appends the `distillation failed:` marker: the config read needs memsearch |
+| `memory_write`                                     | Still appends to the daily memory file; the stable snapshot still reads it |
+| `memory_search`, `memory_expand`, `memory_compact` | Return install instructions, not an error                                  |
+| `memory_transcript`                                | Unaffected, a pure file read                                               |
+| Auto-context                                       | No injection; the prompt proceeds                                          |
 
 A never-indexed collection is not an error either. `memory_search` reports no memories, `memory_status` reports `collection not created yet`, cross-repo search skips the project and counts it, and auto-context returns no hits. Through memsearch 0.4.20 the absent collection surfaces as Milvus code 100, or `search` quietly returns nothing. From 0.4.21 memsearch raises `CollectionNotFoundError`. pi recognizes both (`isMissingCollection` in `src/contract.ts`, `_is_missing_collection` in `src/sidecar.py`). `memory_expand` still fails, naming the collection as never indexed.
 
