@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.0](https://github.com/espadat-studio/pi-memsearch/compare/v1.5.1...v1.6.0) (2026-12-18)
+
+
+### Features
+
+* **capture:** honor [plugins.pi.summarize] from memsearch config ([#180](https://github.com/espadat-studio/pi-memsearch/issues/180)) ([8b5823f](https://github.com/espadat-studio/pi-memsearch/commit/8b5823ffb247feedcaea7d2e5cc8e08c5c886d28))
+
+
+### Bug Fixes
+
+* constrain tokenizers&lt;1 on every memsearch invocation ([#183](https://github.com/espadat-studio/pi-memsearch/issues/183)) ([450a2f7](https://github.com/espadat-studio/pi-memsearch/commit/450a2f7f90ec30a13d4b41b8f4973936d8a3c0ec))
+* **forget:** match compact headings that carry a time ([#177](https://github.com/espadat-studio/pi-memsearch/issues/177)) ([3a73643](https://github.com/espadat-studio/pi-memsearch/commit/3a736435152fb8a70ea202c71e0f6020ea82c084)), refs [#176](https://github.com/espadat-studio/pi-memsearch/issues/176)
+
 ## [1.5.1](https://github.com/espadat-studio/pi-memsearch/compare/v1.5.0...v1.5.1) (2026-10-26)
 
 
