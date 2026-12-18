@@ -192,3 +192,20 @@ export function unpinnedCollection(call: { args: string[] }): Promise<ExecResult
   equal(call.args.slice(3, 6).join(' '), 'config get milvus.collection')
   return Promise.resolve(okResult(`${call.args.at(-1)}\n`))
 }
+
+// Shape of `memsearch config list --json-output` at 0.4.30, trimmed to the keys pi reads and
+// their siblings. `config list` returns resolved values, so every key is always present.
+export function configListStdout(summarize: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    milvus: { collection: 'ms_project_a1b2c3d4', token: '', uri: '~/.memsearch/milvus.db' },
+    plugins: {
+      pi: {
+        capture: { enabled: true, recover_turns: 3 },
+        context_injection: true,
+        index: { debounce_ms: 500, min_interval_ms: 0 },
+        memory_dir: '.memsearch/memory',
+        summarize: { enabled: true, max_input_chars: 8000, model: '', provider: '', ...summarize },
+      },
+    },
+  })
+}

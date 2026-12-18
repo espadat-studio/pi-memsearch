@@ -4,6 +4,7 @@ import { pythonChildEnv } from './contract.ts'
 export interface ExecOptions {
   cwd?: string
   env?: NodeJS.ProcessEnv
+  input?: string
   signal?: AbortSignal
   timeoutMs: number
 }
@@ -24,9 +25,10 @@ export const execProcess: ExecFn = (command, args, options) =>
       env: { ...pythonChildEnv(), ...options.env },
       killSignal: 'SIGTERM',
       signal: options.signal,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['pipe', 'pipe', 'pipe'],
       timeout: options.timeoutMs,
     })
+    child.stdin.end(options.input)
     let stdout = ''
     let stderr = ''
     child.stdout.setEncoding('utf8')
@@ -38,10 +40,14 @@ export const execProcess: ExecFn = (command, args, options) =>
       stderr += chunk
     })
     let settled = false
-    child.on('error', (error) => {
+    const fail = (error: Error) => {
       if (settled) return
       settled = true
       reject(error)
+    }
+    child.on('error', fail)
+    child.stdin.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EPIPE') fail(error)
     })
     child.on('close', (exitCode, signal) => {
       if (settled) return

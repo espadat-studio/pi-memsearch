@@ -24,6 +24,7 @@ The integration suite in `test/integration/` runs against real memsearch and is 
 - `lock-contention.test.ts` — the Milvus Lite backoff ladder under a held lock
 - `auto-context.test.ts` — the sidecar within its latency budget
 - `config-pin.test.ts` — global and project `[milvus].collection` pins outranking the derived collection
+- `plugins-pi.test.ts` — `[plugins.pi.summarize]` read from the global config: `enabled = false`, and a named provider routed through `memsearch summarize`
 
 ## Documentation
 

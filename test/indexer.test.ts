@@ -7,7 +7,15 @@ import { parseIndexedChunks } from '../src/contract.ts'
 import type { ExecResult } from '../src/exec.ts'
 import { INDEX_DEBOUNCE_MS, SHUTDOWN_CAP_MS } from '../src/indexer.ts'
 import { deriveCollection } from '../src/scope.ts'
-import { errResult, INDEXED_STDOUT, okResult, STATS_STDOUT, timeoutResult, VERSION_STDOUT } from './fixtures.ts'
+import {
+  configListStdout,
+  errResult,
+  INDEXED_STDOUT,
+  okResult,
+  STATS_STDOUT,
+  timeoutResult,
+  VERSION_STDOUT,
+} from './fixtures.ts'
 import {
   assistantEntry,
   type FakeExecStep,
@@ -18,7 +26,7 @@ import {
   userEntry,
 } from './harness.ts'
 
-const UVX_PREFIX = ['--from', 'memsearch[onnx]>=0.4.20,<0.5', 'memsearch']
+const UVX_PREFIX = ['--from', 'memsearch[onnx]>=0.4.28,<0.5', 'memsearch']
 
 function neverCapSleep(ms: number): Promise<void> {
   return ms >= SHUTDOWN_CAP_MS ? new Promise(() => {}) : Promise.resolve()
@@ -133,7 +141,7 @@ test('rapid writes coalesce into a single index run', async () => {
 test('capture schedules a debounced background index after its write lands', async () => {
   const { done, step } = notified(okResult(INDEXED_STDOUT))
   const model = fakeModel({ id: 'session-model' })
-  const { calls, ctx, fire, memoryDir } = setup([okResult(VERSION_STDOUT), step], {
+  const { calls, ctx, fire, memoryDir } = setup([okResult(VERSION_STDOUT), okResult(configListStdout()), step], {
     branch: [userEntry('u1', 'fix the bug'), assistantEntry('a1', 'fixed it')],
     complete: async () => '- the agent fixed the bug',
     model,
@@ -149,7 +157,11 @@ test('capture schedules a debounced background index after its write lands', asy
 
 test('shutdown flushes the pending capture and awaits the final index', async () => {
   const model = fakeModel({ id: 'session-model' })
-  const { calls, ctx, fire, memoryDir } = setup([okResult(VERSION_STDOUT), okResult(INDEXED_STDOUT)], {
+  const { calls, ctx, fire, memoryDir } = setup([
+    okResult(VERSION_STDOUT),
+    okResult(configListStdout()),
+    okResult(INDEXED_STDOUT),
+  ], {
     branch: [userEntry('u1', 'fix the bug'), assistantEntry('a1', 'fixed it')],
     complete: async () => '- the agent fixed the bug',
     model,
@@ -253,7 +265,7 @@ test('the shutdown cap aborts a hung distillation so the diagnostic marker still
   }
   const { done, step } = notified(okResult(INDEXED_STDOUT))
   const model = fakeModel({ id: 'session-model' })
-  const { ctx, fire, memoryDir } = setup([okResult(VERSION_STDOUT), step], {
+  const { ctx, fire, memoryDir } = setup([okResult(VERSION_STDOUT), okResult(configListStdout()), step], {
     branch: [userEntry('u1', 'fix the bug'), assistantEntry('a1', 'fixed it')],
     complete: () => new Promise(() => {}),
     model,

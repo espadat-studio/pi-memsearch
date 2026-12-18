@@ -9,9 +9,11 @@ import {
   parseIndexedChunks,
   parseSearchHits,
   parseSkillsStatus,
+  parseSummarizeConfig,
   parseVersion,
   type SearchHit,
   type SkillsStatus,
+  type SummarizeConfig,
 } from './contract.ts'
 import type { ExecFn, ExecResult } from './exec.ts'
 import type { CollectionRef } from './scope.ts'
@@ -22,6 +24,7 @@ const STATS_TIMEOUT_MS = 10_000
 const SKILLS_STATUS_TIMEOUT_MS = 10_000
 const EXPAND_TIMEOUT_MS = 10_000
 const INDEX_TIMEOUT_MS = 120_000
+const SUMMARIZE_TIMEOUT_MS = 60_000
 const DEFAULT_SEARCH_TIMEOUT_MS = 30_000
 const DEFAULT_COMPACT_TIMEOUT_MS = 300_000
 export const DEFAULT_TOP_K = 5
@@ -79,6 +82,8 @@ export interface Backend {
   resolveCollection(collection: CollectionRef, dir: string, options?: CommandOptions): Promise<string>
   search(query: string, collection: CollectionRef, options?: CommandOptions & { topK?: number }): Promise<SearchHit[]>
   skillsStatus(options?: CommandOptions): Promise<SkillsStatus>
+  summarize(exchange: string, dir: string, options?: CommandOptions): Promise<string>
+  summarizeConfig(defaultCollection: string, dir: string, options?: CommandOptions): Promise<SummarizeConfig>
   stats(collection: CollectionRef, options?: CommandOptions): Promise<number | 'missing'>
 }
 
@@ -100,6 +105,7 @@ export function createBackend(deps: BackendDeps): Backend {
   const queuedLabels: string[] = []
   let probeCache: { expiresAtMs?: number; result: Promise<Availability> } | undefined
   const resolvedNames = new Map<string, Promise<string>>()
+  const summarizeConfigs = new Map<string, Promise<SummarizeConfig>>()
 
   function enqueue<T>(label: string, options: CommandOptions, task: () => Promise<T>): Promise<T> {
     const holder = queuedLabels[0]
@@ -113,7 +119,12 @@ export function createBackend(deps: BackendDeps): Backend {
     return next
   }
 
-  function invoke(label: string, args: string[], timeoutMs: number, options: CommandOptions): Promise<ExecResult> {
+  function invoke(
+    label: string,
+    args: string[],
+    timeoutMs: number,
+    options: CommandOptions & { input?: string },
+  ): Promise<ExecResult> {
     return enqueue(label, options, async () => {
       options.signal?.throwIfAborted()
       for (let attempt = 0;; attempt++) {
@@ -123,6 +134,7 @@ export function createBackend(deps: BackendDeps): Backend {
           {
             timeoutMs,
             ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+            ...(options.input === undefined ? {} : { input: options.input }),
             ...(options.signal ? { signal: options.signal } : {}),
           },
         )
@@ -196,7 +208,7 @@ export function createBackend(deps: BackendDeps): Backend {
     name: string,
     args: string[],
     timeoutMs: number,
-    options: CommandOptions,
+    options: CommandOptions & { input?: string },
     collection?: CollectionRef,
   ): Promise<ExecResult> {
     await ensureAvailable(options)
@@ -249,6 +261,28 @@ export function createBackend(deps: BackendDeps): Backend {
     return resolved
   }
 
+  function summarizeConfig(
+    defaultCollection: string,
+    dir: string,
+    options: CommandOptions = {},
+  ): Promise<SummarizeConfig> {
+    const cached = summarizeConfigs.get(dir)
+    if (cached !== undefined) return cached
+    const args = ['config', 'list', '--json-output', '--default-collection', defaultCollection]
+    const read = runCommand('config list', args, CONFIG_TIMEOUT_MS, { ...options, cwd: dir }).then(
+      (result) => parseSummarizeConfig(result.stdout),
+    )
+    summarizeConfigs.set(dir, read)
+    read.catch(() => summarizeConfigs.delete(dir))
+    return read
+  }
+
+  async function summarize(exchange: string, dir: string, options: CommandOptions = {}): Promise<string> {
+    const args = ['summarize', '--plugin', 'pi', '--agent-name', 'Pi']
+    const result = await runCommand('summarize', args, SUMMARIZE_TIMEOUT_MS, { ...options, cwd: dir, input: exchange })
+    return result.stdout
+  }
+
   async function configSet(key: string, value: string, options: CommandOptions = {}): Promise<void> {
     await runCommand('config set', ['config', 'set', key, value], CONFIG_TIMEOUT_MS, options)
   }
@@ -283,7 +317,20 @@ export function createBackend(deps: BackendDeps): Backend {
     return parseChunkCount(result.stdout)
   }
 
-  return { compact, configGet, configSet, expand, index, probe, resolveCollection, search, skillsStatus, stats }
+  return {
+    compact,
+    configGet,
+    configSet,
+    expand,
+    index,
+    probe,
+    resolveCollection,
+    search,
+    skillsStatus,
+    stats,
+    summarize,
+    summarizeConfig,
+  }
 }
 
 export function resolveTimeoutMs(env: NodeJS.ProcessEnv, key: string, fallback: number): number {

@@ -55,7 +55,7 @@ _Avoid_: state dir (unqualified), index directory
 Producing memory entries from live session activity, by any write path.
 
 **Distillation**:
-The LLM step of capture: compressing one exchange into third-person bullet summaries.
+The LLM step of capture: compressing one exchange into third-person bullet summaries. memsearch's config calls it `summarize` (`[plugins.pi.summarize]`); in pi's own prose it stays distillation.
 _Avoid_: summarization (in code and docs, to keep it distinct from memsearch's own `summarize` command)
 
 **Recall**:
