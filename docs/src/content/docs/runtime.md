@@ -125,7 +125,7 @@ An LLM condenses the whole memory store and appends the summary to today's daily
 - Returns the full markdown summary, or a plain "nothing to compact" when the collection has no chunks.
 - Does not refresh the stable snapshot, same as a mid-session `memory_write`.
 - Refuses on a store directory not named `memory`, naming it, and spends nothing. memsearch appends to `<output dir>/memory/<date>.md`, so a store like `<store-root>/<project>` would put the summary in `<store-root>/memory/`, shared with every sibling project and outside the store it summarizes ([#77](https://github.com/sripwoud/pi-memsearch/issues/77)).
-- Lands as memsearch's own `## Memory Compact` block, outside pi's entry shape. `memory_forget` with a `chunk_hash` from inside it redacts the whole block; a later `memory_compact` regenerates a fresh summary ([#41](https://github.com/sripwoud/pi-memsearch/issues/41)).
+- Lands as memsearch's own `## Memory Compact` block (`## Memory Compact HH:MM` since memsearch 0.4.22), outside pi's entry shape. `memory_forget` with a `chunk_hash` from inside it redacts the whole block; a later `memory_compact` regenerates a fresh summary ([#41](https://github.com/sripwoud/pi-memsearch/issues/41)).
 
 Not pi's context compaction: the live conversation is untouched. The two senses are kept distinct throughout ([`CONTEXT.md`](https://github.com/espadat-studio/pi-memsearch/blob/master/CONTEXT.md)).
 

@@ -2,7 +2,7 @@ const ENTRY_HEADING = /^###\s+(\d{2}:\d{2})\s*$/
 const SECTION_BOUNDARY = /^#{1,3}\s/
 const SESSION_HEADING = /^##\s/
 const SESSION_BOUNDARY = /^#{1,2}\s/
-const COMPACT_HEADING = /^##\s+Memory Compact\s*$/
+const COMPACT_HEADING = /^##\s+Memory Compact(?:\s+\d{2}:\d{2})?\s*$/
 const DATE_TITLE = /^#\s+\d{4}-\d{2}-\d{2}\s*$/
 
 export interface EntrySection {
