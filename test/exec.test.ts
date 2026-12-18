@@ -65,3 +65,15 @@ test('an abort signal rejects and terminates the process', async () => {
   controller.abort()
   await rejects(pending, { name: 'AbortError' })
 })
+
+test('input is written to the child stdin and closed', async () => {
+  const result = await execProcess(
+    process.execPath,
+    [
+      '-e',
+      'let s = ""; process.stdin.on("data", (c) => s += c).on("end", () => process.stdout.write(s.toUpperCase()))',
+    ],
+    { input: 'exchange text', timeoutMs: 5000 },
+  )
+  equal(result.stdout, 'EXCHANGE TEXT')
+})
