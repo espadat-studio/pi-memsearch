@@ -19,7 +19,7 @@ That includes the collection. pi's derived collection name is only a default: a 
 | Variable                          | Default                                | Effect                                                                                                                                                                                              |
 | --------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PI_MEMSEARCH_CAPTURE`            | on                                     | `off` disables automatic capture; `memory_write` keeps working                                                                                                                                      |
-| `PI_MEMSEARCH_CAPTURE_MODEL`      | cheapest model of the session provider | Distillation model, as `<id>` or `<provider>/<id>`                                                                                                                                                  |
+| `PI_MEMSEARCH_CAPTURE_MODEL`      | cheapest model of the session provider | Distillation model, as `<id>` or `<provider>/<id>`; outranks [`[plugins.pi.summarize]`](#pluginspisummarize)                                                                                        |
 | `PI_MEMSEARCH_SNAPSHOT`           | on                                     | `off` disables snapshot injection                                                                                                                                                                   |
 | `PI_MEMSEARCH_COMPACT_RECALL`     | on                                     | `off` disables injecting recalled memories into the context-compaction summary                                                                                                                      |
 | `PI_MEMSEARCH_AUTO_CONTEXT`       | off                                    | `on` enables per-prompt injection via a warm sidecar (~1 GB resident)                                                                                                                               |
@@ -31,6 +31,40 @@ That includes the collection. pi's derived collection name is only a default: a 
 | `MEMSEARCH_DIR`                   | unset                                  | memsearch's own scope override; the memory store and collection follow it. A relative path resolves where the memsearch children run                                                                |
 
 `MEMSEARCH_DIR` is the one entry that is not pi's. It is memsearch's own variable, listed here because pi mirrors its resolution order exactly rather than inventing a second one.
+
+## `[plugins.pi.summarize]`
+
+memsearch 0.4.28 added a `[plugins.pi]` table, owned by the official `@zilliz/memsearch-pi` plugin. pi-memsearch honors its `summarize` keys with the official meanings, so a config written for one plugin works for the other ([ADR 0010](https://github.com/espadat-studio/pi-memsearch/blob/master/meta/adr/0010-honor-plugins-pi-summarize.md)). Set them in `~/.memsearch/config.toml`: memsearch ignores `[plugins.*]` in a project `.memsearch.toml`.
+
+```toml
+[plugins.pi.summarize]
+enabled = true # false: automatic capture writes no entry
+provider = "" # "" or "native": pi distills; any other name: `memsearch summarize --plugin pi`
+model = "" # <id> or <provider>/<id>; "" keeps pi's default
+```
+
+pi reads the resolved config once per project directory per process, so an edit takes effect on the next pi start or `/reload`.
+
+Capture is off when either `summarize.enabled = false` or `PI_MEMSEARCH_CAPTURE=off`. Otherwise the first matching rule picks the distillation path:
+
+| Rule                                        | Distillation                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| `PI_MEMSEARCH_CAPTURE_MODEL` set            | native, with that model; config `provider` and `model` are ignored       |
+| `summarize.provider` not `""` or `"native"` | `memsearch summarize --plugin pi --agent-name Pi`, the exchange on stdin |
+| `summarize.model` set                       | native, with that model                                                  |
+| none                                        | native, with the cheapest model of the session provider                  |
+
+There is no fallback between paths. A failed config read, a failed `memsearch summarize` or a model missing from the registry writes the `distillation failed:` diagnostic marker for that exchange.
+
+Not honored:
+
+| Key                         | Why                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `summarize.max_input_chars` | `config list` always reports the resolved `8000`, so a set value is indistinguishable from the default |
+| `memory_dir`                | the store location follows `MEMSEARCH_DIR` and the store command ([memory store](/memory-store/))      |
+| `context_injection`         | per-prompt injection is `PI_MEMSEARCH_AUTO_CONTEXT`                                                    |
+| `index.*`                   | pi schedules its own debounced index                                                                   |
+| `capture.*`                 | not yet; tracked in [#179](https://github.com/espadat-studio/pi-memsearch/issues/179)                  |
 
 ## Auto-context
 

@@ -1,16 +1,18 @@
 import type { Api, Model } from '@earendil-works/pi-ai'
 import type { SessionEntry } from '@earendil-works/pi-coding-agent'
-import { equal, match, ok } from 'node:assert/strict'
+import { deepEqual, equal, match, ok } from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { type Complete, DISTILLATION_SYSTEM_PROMPT, type DistillationRequest } from '../src/capture.ts'
+import type { ExecFn, ExecResult } from '../src/exec.ts'
 import { createMemsearchExtension } from '../src/extension.ts'
+import { deriveCollection } from '../src/scope.ts'
+import { configListStdout, errResult, okResult, UVX_PREFIX, VERSION_STDOUT } from './fixtures.ts'
 import {
   assistantEntry,
   createFakeContext,
-  createFakeExec,
   createFakePi,
   customMessageEntry,
   fakeModel,
@@ -29,9 +31,17 @@ const SESSION: FakeSession = {
 
 const BULLETS = '- the user asked for a bug fix\n- the agent fixed it'
 
+interface MemsearchCall {
+  args: string[]
+  cwd: string | undefined
+  input: string | undefined
+}
+
 function setup(options: {
   branch: SessionEntry[]
   complete?: Complete
+  configList?: ExecResult
+  managed?: ExecResult
   env?: NodeJS.ProcessEnv
   model?: Model<Api> | undefined
   models?: Model<Api>[]
@@ -49,12 +59,23 @@ function setup(options: {
     return inner(request)
   }
 
-  const { fire, pi } = createFakePi()
+  const memsearchCalls: MemsearchCall[] = []
+  const exec: ExecFn = async (_command, args, execOptions) => {
+    const memsearchArgs = args.slice(UVX_PREFIX.length)
+    if (memsearchArgs[0] === '--version') return okResult(VERSION_STDOUT)
+    memsearchCalls.push({ args: memsearchArgs, cwd: execOptions.cwd, input: execOptions.input })
+    if (memsearchArgs[0] === 'config') return options.configList ?? okResult(configListStdout())
+    if (memsearchArgs[0] === 'summarize') return options.managed ?? okResult(`${BULLETS}\n`)
+    if (memsearchArgs[0] === 'index') return okResult('Indexed 1 chunks.\n')
+    throw new Error(`unexpected memsearch call: ${memsearchArgs.join(' ')}`)
+  }
+
+  const { fire, pi, tools } = createFakePi()
   createMemsearchExtension({
     complete,
     distillationTimeoutMs: options.timeoutMs ?? 1000,
     env: { HOME: seedHome(root), ...options.env },
-    exec: createFakeExec([]).exec,
+    exec,
     now: () => new Date(2026, 7, 13, 22, 41),
     schedule: (task) => {
       tasks.push(task())
@@ -73,7 +94,8 @@ function setup(options: {
     await fire('agent_settled', {}, ctx)
     await Promise.all(tasks)
   }
-  return { ctx, file: join(root, '.memsearch', 'memory', '2026-08-13.md'), fire, requests, settle, tasks }
+  const file = join(root, '.memsearch', 'memory', '2026-08-13.md')
+  return { ctx, file, fire, memsearchCalls, requests, root, settle, tasks, tools }
 }
 
 test('settled exchange with assistant text appends a distilled anchored entry', async () => {
@@ -332,4 +354,177 @@ test('a later exchange captures only the messages since the last capture', async
   ok(!/first prompt/.test(requests[1]?.transcript ?? ''))
   equal(readFileSync(file, 'utf8').match(/^### /gm)?.length, 2)
   match(readFileSync(file, 'utf8'), /turn:a2/)
+})
+
+const EXCHANGE = [userEntry('u1', 'fix it'), assistantEntry('a1', 'done')]
+
+function configured(summarize: Record<string, unknown>): ExecResult {
+  return okResult(configListStdout(summarize))
+}
+
+test('capture reads the resolved config at the project dir under the derived default collection', async () => {
+  const { memsearchCalls, root, settle } = setup({ branch: EXCHANGE })
+
+  await settle()
+
+  const read = memsearchCalls.find((call) => call.args[0] === 'config')
+  deepEqual(read?.args, ['config', 'list', '--json-output', '--default-collection', deriveCollection(root)])
+  equal(read?.cwd, root)
+})
+
+test('config list runs once per project dir per process', async () => {
+  const branch = [userEntry('u1', 'first'), assistantEntry('a1', 'one')]
+  const { memsearchCalls, settle } = setup({ branch })
+
+  await settle()
+  branch.push(userEntry('u2', 'second'), assistantEntry('a2', 'two'))
+  await settle()
+
+  equal(memsearchCalls.filter((call) => call.args[0] === 'config').length, 1)
+})
+
+test('a failed config read writes the diagnostic marker and calls no model', async () => {
+  const { file, requests, settle } = setup({
+    branch: EXCHANGE,
+    configList: errResult(1, 'Configuration error: bad toml\n'),
+  })
+
+  await settle()
+
+  equal(requests.length, 0)
+  match(readFileSync(file, 'utf8'), /distillation failed: memsearch config list failed: exit 1: Configuration error/)
+})
+
+test('summarize.enabled = false writes no entry and calls no model, but memory_write still writes', async () => {
+  const { ctx, file, memsearchCalls, requests, settle, tools } = setup({
+    branch: EXCHANGE,
+    configList: configured({ enabled: false }),
+  })
+
+  await settle()
+
+  equal(requests.length, 0)
+  ok(!memsearchCalls.some((call) => call.args[0] === 'summarize'))
+  ok(!existsSync(file))
+  await tools.get('memory_write')?.execute('call-1', { content: 'kept by hand' }, undefined, undefined, ctx)
+  match(readFileSync(file, 'utf8'), /kept by hand/)
+})
+
+test('summarize.model picks the distillation model', async () => {
+  const { requests, settle } = setup({
+    branch: EXCHANGE,
+    configList: configured({ model: 'openai/gpt-mini' }),
+    models: [fakeModel({ id: 'gpt-mini', provider: 'openai' })],
+  })
+
+  await settle()
+
+  equal(requests[0]?.model.id, 'gpt-mini')
+})
+
+test('a summarize.model missing from the registry writes the marker naming it', async () => {
+  const { file, requests, settle } = setup({ branch: EXCHANGE, configList: configured({ model: 'ghost' }) })
+
+  await settle()
+
+  equal(requests.length, 0)
+  match(
+    readFileSync(file, 'utf8'),
+    /distillation failed: capture model 'ghost' not found .*plugins\.pi\.summarize\.model/,
+  )
+})
+
+test('PI_MEMSEARCH_CAPTURE_MODEL beats both summarize.model and a named summarize.provider', async () => {
+  const { memsearchCalls, requests, settle } = setup({
+    branch: EXCHANGE,
+    configList: configured({ model: 'openai/config-pick', provider: 'openai' }),
+    env: { PI_MEMSEARCH_CAPTURE_MODEL: 'openai/env-pick' },
+    models: [fakeModel({ id: 'config-pick', provider: 'openai' }), fakeModel({ id: 'env-pick', provider: 'openai' })],
+  })
+
+  await settle()
+
+  equal(requests[0]?.model.id, 'env-pick')
+  ok(!memsearchCalls.some((call) => call.args[0] === 'summarize'))
+})
+
+test('summarize.provider = native keeps distillation native', async () => {
+  const { memsearchCalls, requests, settle } = setup({
+    branch: EXCHANGE,
+    configList: configured({ provider: 'native' }),
+  })
+
+  await settle()
+
+  equal(requests.length, 1)
+  ok(!memsearchCalls.some((call) => call.args[0] === 'summarize'))
+})
+
+test('a named summarize.provider writes what memsearch summarize returns for the exchange on stdin', async () => {
+  const { file, memsearchCalls, requests, root, settle } = setup({
+    branch: [userEntry('u1', 'fix the login bug'), assistantEntry('a1', 'fixed it by escaping the query')],
+    configList: configured({ provider: 'openai' }),
+    managed: okResult('- managed bullet one\n- managed bullet two\n'),
+  })
+
+  await settle()
+
+  equal(requests.length, 0)
+  const call = memsearchCalls.find((entry) => entry.args[0] === 'summarize')
+  deepEqual(call?.args, ['summarize', '--plugin', 'pi', '--agent-name', 'Pi'])
+  equal(call?.cwd, root)
+  match(call?.input ?? '', /\[User\]: fix the login bug/)
+  match(readFileSync(file, 'utf8'), /-->\n- managed bullet one\n- managed bullet two\n/)
+})
+
+test('a failed managed summarize writes the marker and never calls the native model', async () => {
+  const { file, requests, settle } = setup({
+    branch: EXCHANGE,
+    configList: configured({ provider: 'openai' }),
+    managed: errResult(
+      2,
+      "Plugin 'pi' is configured for native summarization; no memsearch-managed provider selected.\n",
+    ),
+  })
+
+  await settle()
+
+  equal(requests.length, 0)
+  match(readFileSync(file, 'utf8'), /distillation failed: memsearch summarize failed: exit 2: Plugin 'pi'/)
+})
+
+test('an empty managed summarize writes the marker', async () => {
+  const { file, settle } = setup({
+    branch: EXCHANGE,
+    configList: configured({ provider: 'openai' }),
+    managed: okResult(' \n'),
+  })
+
+  await settle()
+
+  match(readFileSync(file, 'utf8'), /distillation failed: distillation returned no text/)
+})
+
+test('summarize.max_input_chars does not shrink the exchange sent to distillation', async () => {
+  const long = 'x'.repeat(500)
+  const { requests, settle } = setup({
+    branch: [userEntry('u1', long), assistantEntry('a1', 'done')],
+    configList: configured({ max_input_chars: 10 }),
+  })
+
+  await settle()
+
+  ok(requests[0]?.transcript.includes(long))
+})
+
+test('config list output without plugins.pi.summarize fails loudly as drift', async () => {
+  const { file, requests, settle } = setup({ branch: EXCHANGE, configList: okResult('{"plugins": {}}') })
+
+  await settle()
+
+  equal(requests.length, 0)
+  match(
+    readFileSync(file, 'utf8'),
+    /distillation failed: memsearch config list JSON output drifted: plugins\.pi is not an object/,
+  )
 })

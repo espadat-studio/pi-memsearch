@@ -1,4 +1,4 @@
-export const MEMSEARCH_SPEC = 'memsearch[onnx]>=0.4.20,<0.5'
+export const MEMSEARCH_SPEC = 'memsearch[onnx]>=0.4.28,<0.5'
 
 // Python picks its pipe encoding from the locale, so an explicitly non-UTF-8 locale fails any
 // accented recall or compaction. memsearch reconfigures only its CLI's stdout and stderr; the
@@ -69,6 +69,25 @@ export function parseSkillsStatus(stdout: string): SkillsStatus {
     new_count: requireNumber(record, 'new_count', 'skills status', 'summary'),
     pending_count: requireNumber(record, 'pending_count', 'skills status', 'summary'),
     updated_count: requireNumber(record, 'updated_count', 'skills status', 'summary'),
+  }
+}
+
+export interface SummarizeConfig {
+  enabled: boolean
+  model: string
+  provider: string
+}
+
+export function parseSummarizeConfig(stdout: string): SummarizeConfig {
+  const command = 'config list'
+  const root = asRecord(parseJson(stdout, command), command, 'config')
+  const plugins = asRecord(root['plugins'], command, 'plugins')
+  const pi = asRecord(plugins['pi'], command, 'plugins.pi')
+  const summarize = asRecord(pi['summarize'], command, 'plugins.pi.summarize')
+  return {
+    enabled: requireBoolean(summarize, 'enabled', command, 'plugins.pi.summarize'),
+    model: requireString(summarize, 'model', command, 'plugins.pi.summarize'),
+    provider: requireString(summarize, 'provider', command, 'plugins.pi.summarize'),
   }
 }
 
@@ -171,6 +190,13 @@ function requireString(record: Record<string, unknown>, key: string, command: st
   const value = record[key]
   if (typeof value !== 'string')
     throw driftError(command, `${context} field "${key}" expected a string, got ${typeof value}`)
+  return value
+}
+
+function requireBoolean(record: Record<string, unknown>, key: string, command: string, context: string): boolean {
+  const value = record[key]
+  if (typeof value !== 'boolean')
+    throw driftError(command, `${context} field "${key}" expected a boolean, got ${typeof value}`)
   return value
 }
 

@@ -69,9 +69,9 @@ Every settled exchange passes two gates before distillation:
 
 Capture listens on `agent_settled` and `agent_end` (`src/capture.ts`): pi marks a settled exchange with the former, while pi-family runtimes may dispatch only the latter. Whichever fires first claims the exchange by entry id, so hosts that dispatch both distill once. An `agent_end` that reports `willRetry` is skipped — that attempt is dead and its retry settles on its own.
 
-What passes is distilled by the cheapest model of the session's provider by default; `PI_MEMSEARCH_CAPTURE_MODEL` overrides, as `<id>` or `<provider>/<id>` (`src/distillation-model.ts`). Automatic memory therefore does not inflate the bill.
+What passes is distilled in the background. The task first reads `[plugins.pi.summarize]` with `config list --json-output --default-collection <derived>`, run at the session's directory and memoized per directory for the life of the process. `enabled = false` ends the task with no entry. Then the path: `PI_MEMSEARCH_CAPTURE_MODEL` keeps distillation native with that model; else a named `provider` pipes the exchange to `memsearch summarize --plugin pi --agent-name Pi` on the backend queue, with a 60 s timeout; else `summarize.model` picks the native model; else the cheapest model of the session's provider (`src/distillation-model.ts`). Automatic memory therefore does not inflate the bill. Precedence and the keys pi does not honor: [configuration](/configuration/#pluginspisummarize).
 
-A failed or timed-out distillation writes a diagnostic marker with the session anchor intact. The exchange is never dropped. See [ADR 0002](https://github.com/espadat-studio/pi-memsearch/blob/master/meta/adr/0002-maximal-capture.md) for why capture is maximal.
+A failed config read, a failed or timed-out distillation, or a configured model missing from the registry writes a diagnostic marker with the session anchor intact. No path falls back to another. The exchange is never dropped. See [ADR 0002](https://github.com/espadat-studio/pi-memsearch/blob/master/meta/adr/0002-maximal-capture.md) for why capture is maximal.
 
 ## Recall
 

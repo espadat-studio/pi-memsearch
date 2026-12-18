@@ -92,6 +92,7 @@ export function createMemsearchExtension(deps: Partial<MemsearchDeps> = {}): (pi
       ...(onUpdate === undefined ? {} : { onQueued: queuedNote(onUpdate) }),
     })
     registerCapture(pi, {
+      backend,
       complete: deps.complete,
       distillationTimeoutMs: deps.distillationTimeoutMs ?? DEFAULT_DISTILLATION_TIMEOUT_MS,
       env,

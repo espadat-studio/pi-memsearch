@@ -70,3 +70,37 @@ test('no session model and no override throws', () => {
     /no model available/,
   )
 })
+
+test('configured summarize.model resolves like the env var when the env var is unset', () => {
+  const target = fakeModel({ id: 'gpt-mini', provider: 'openai' })
+  const model = resolveDistillationModel({
+    catalog: catalog([fakeModel({ id: 'other' }), target]),
+    configModel: 'gpt-mini',
+    env: {},
+    sessionModel: fakeModel({ id: 'other' }),
+  })
+  equal(model, target)
+})
+
+test('PI_MEMSEARCH_CAPTURE_MODEL beats a configured summarize.model', () => {
+  const target = fakeModel({ id: 'env-pick', provider: 'openai' })
+  const model = resolveDistillationModel({
+    catalog: catalog([fakeModel({ id: 'config-pick', provider: 'openai' }), target]),
+    configModel: 'openai/config-pick',
+    env: { PI_MEMSEARCH_CAPTURE_MODEL: 'openai/env-pick' },
+    sessionModel: undefined,
+  })
+  equal(model, target)
+})
+
+test('an unresolvable model names the source that supplied it', () => {
+  const options = { catalog: catalog([fakeModel({ id: 'real' })]), sessionModel: fakeModel({ id: 'real' }) }
+  throws(
+    () => resolveDistillationModel({ ...options, env: { PI_MEMSEARCH_CAPTURE_MODEL: 'ghost' } }),
+    /'ghost' not found in the model registry \(set by PI_MEMSEARCH_CAPTURE_MODEL\)/,
+  )
+  throws(
+    () => resolveDistillationModel({ ...options, configModel: 'ghost', env: {} }),
+    /'ghost' not found in the model registry \(set by plugins\.pi\.summarize\.model\)/,
+  )
+})

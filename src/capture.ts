@@ -7,10 +7,12 @@ import {
   type ExtensionContext,
   serializeConversation,
 } from '@earendil-works/pi-coding-agent'
+import type { Backend } from './backend.ts'
+import type { SummarizeConfig } from './contract.ts'
 import { resolveDistillationModel } from './distillation-model.ts'
 import { extractExchange, passesHardGates } from './exchange.ts'
 import { appendMemoryEntry } from './memory-file.ts'
-import { resolveProjectScope } from './scope.ts'
+import { deriveCollection, resolveProjectScope } from './scope.ts'
 
 export const DISTILLATION_SYSTEM_PROMPT = `You distill one coding-agent exchange into long-term memory notes.
 Write 2-10 markdown bullets ("- "), third person, past tense, in the user's primary language from the exchange.
@@ -33,6 +35,7 @@ export interface DistillationRequest {
 export type Complete = (request: DistillationRequest) => Promise<string>
 
 export interface CaptureDeps {
+  backend: Pick<Backend, 'summarize' | 'summarizeConfig'>
   complete: Complete | undefined
   distillationTimeoutMs: number
   env: NodeJS.ProcessEnv
@@ -70,28 +73,37 @@ export function registerCapture(pi: ExtensionAPI, deps: CaptureDeps): void {
       timestamp: deps.now(),
       transcriptPath,
     }
-    const memoryDir = resolveProjectScope({ baseDir: ctx.cwd, env: deps.env }).memoryDir
+    const scope = resolveProjectScope({ baseDir: ctx.cwd, env: deps.env })
     const transcript = serializeExchange(exchange.messages)
     const complete = deps.complete ?? defaultComplete(ctx)
 
     const cwd = ctx.cwd
     deps.schedule(async () => {
+      const signal = deps.shutdownSignal()
+      let content: string
       try {
-        const model = resolveDistillationModel({
-          catalog: ctx.modelRegistry,
-          env: deps.env,
-          sessionModel: ctx.model,
-        })
-        const content = await distill(
-          complete,
-          { model, transcript },
-          deps.distillationTimeoutMs,
-          deps.shutdownSignal(),
-        )
-        appendMemoryEntry(memoryDir, { ...anchor, content })
+        const config = await deps.backend.summarizeConfig(deriveCollection(scope.dir), cwd, { signal })
+        if (!config.enabled) return
+        content = usesManagedSummarize(config, deps.env)
+          ? requireText(await deps.backend.summarize(transcript, cwd, { signal }))
+          : await distill(
+            complete,
+            {
+              model: resolveDistillationModel({
+                catalog: ctx.modelRegistry,
+                configModel: config.model,
+                env: deps.env,
+                sessionModel: ctx.model,
+              }),
+              transcript,
+            },
+            deps.distillationTimeoutMs,
+            signal,
+          )
       } catch (error) {
-        appendMemoryEntry(memoryDir, { ...anchor, content: diagnosticMarker(error) })
+        content = diagnosticMarker(error)
       }
+      appendMemoryEntry(scope.memoryDir, { ...anchor, content })
       deps.onWrite(cwd)
     })
   }
@@ -135,12 +147,21 @@ async function distill(
       complete({ ...request, signal: controller.signal, systemPrompt: DISTILLATION_SYSTEM_PROMPT }),
       aborted,
     ])
-    const trimmed = text.trim()
-    if (!trimmed) throw new Error('distillation returned no text')
-    return trimmed
+    return requireText(text)
   } finally {
     controller.abort()
   }
+}
+
+function usesManagedSummarize(config: SummarizeConfig, env: NodeJS.ProcessEnv): boolean {
+  if (env['PI_MEMSEARCH_CAPTURE_MODEL']) return false
+  return config.provider !== '' && config.provider !== 'native'
+}
+
+function requireText(text: string): string {
+  const trimmed = text.trim()
+  if (!trimmed) throw new Error('distillation returned no text')
+  return trimmed
 }
 
 function diagnosticMarker(error: unknown): string {
