@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { MEMSEARCH_SPEC } from '../../src/contract.ts'
+import { UVX_SOURCE_ARGS } from '../../src/contract.ts'
 import { indexStatePath, readIndexState } from '../../src/index-state.ts'
 import { spawnSidecarProcess } from '../../src/sidecar.ts'
 import { assistantEntry, userEntry } from '../harness.ts'
@@ -28,7 +28,7 @@ function pinGlobally(live: LiveHarness): void {
 }
 
 function sidecarSearch(cwd: string, request: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const proc = spawnSidecarProcess('uvx', ['--from', MEMSEARCH_SPEC, 'python', SIDECAR_SCRIPT], {
+  const proc = spawnSidecarProcess('uvx', [...UVX_SOURCE_ARGS, 'python', SIDECAR_SCRIPT], {
     cwd,
   })
   return new Promise<Record<string, unknown>>((resolve, reject) => {

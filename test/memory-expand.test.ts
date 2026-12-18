@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { test } from 'node:test'
+import { UVX_SOURCE_ARGS } from '../src/contract.ts'
 import { deriveCollection } from '../src/scope.ts'
 import {
   CHUNK_NOT_FOUND_STDERR,
@@ -42,7 +43,7 @@ test('returns the full section for a chunk hash', async () => {
 
   const text = await expand(tool, ctx, EXPAND_RESULT.chunk_hash)
 
-  deepEqual(calls[1]?.args.slice(2), [
+  deepEqual(calls[1]?.args.slice(UVX_SOURCE_ARGS.length), [
     'memsearch',
     'expand',
     '-j',
@@ -70,7 +71,7 @@ test('an origin project routes expansion to that project collection', async () =
   await expand(tool, ctx, EXPAND_RESULT.chunk_hash, origin)
 
   equal(calls[1]?.options.cwd, origin, "the origin's own config names its collection")
-  deepEqual(calls[2]?.args.slice(2), [
+  deepEqual(calls[2]?.args.slice(UVX_SOURCE_ARGS.length), [
     'memsearch',
     'expand',
     '-j',

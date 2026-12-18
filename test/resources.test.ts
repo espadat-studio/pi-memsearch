@@ -4,10 +4,10 @@ import { test } from 'node:test'
 
 import { parse } from 'yaml'
 
-import { MEMSEARCH_SPEC } from '../src/contract.ts'
+import { MEMSEARCH_SPEC, TOKENIZERS_CONSTRAINT } from '../src/contract.ts'
 
 const SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const PINNED_INVOCATION = `uvx --from '${MEMSEARCH_SPEC}' memsearch`
+const PINNED_INVOCATION = `uvx --from '${MEMSEARCH_SPEC}' --with '${TOKENIZERS_CONSTRAINT}' memsearch`
 
 interface Resource {
   body: string

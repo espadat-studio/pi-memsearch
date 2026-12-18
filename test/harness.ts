@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AUTO_CONTEXT_MESSAGE_TYPE } from '../src/auto-context.ts'
 import type { Complete } from '../src/capture.ts'
+import { UVX_SOURCE_ARGS } from '../src/contract.ts'
 import type { ModelCatalog } from '../src/distillation-model.ts'
 import type { ExecFn, ExecOptions, ExecResult } from '../src/exec.ts'
 import { createMemsearchExtension } from '../src/extension.ts'
@@ -122,8 +123,12 @@ export function createFakeExec(
   const exec: ExecFn = async (command, args, options) => {
     const call = { args, command, options }
     calls.push(call)
-    if (pins && args.slice(3, 6).join(' ') === 'config get milvus.collection')
+    if (
+      pins
+      && args.slice(UVX_SOURCE_ARGS.length + 1, UVX_SOURCE_ARGS.length + 4).join(' ') === 'config get milvus.collection'
+    ) {
       return { exitCode: 0, signal: null, stderr: '', stdout: `${pins[options.cwd ?? ''] ?? args.at(-1)}\n` }
+    }
     const step = remaining.shift()
     if (!step) throw new Error(`unexpected exec call: ${command} ${args.join(' ')}`)
     if (step instanceof Error) throw step

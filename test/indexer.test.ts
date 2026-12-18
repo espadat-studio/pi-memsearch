@@ -3,7 +3,7 @@ import { deepEqual, equal, match, ok, throws } from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { parseIndexedChunks } from '../src/contract.ts'
+import { parseIndexedChunks, UVX_SOURCE_ARGS } from '../src/contract.ts'
 import type { ExecResult } from '../src/exec.ts'
 import { INDEX_DEBOUNCE_MS, SHUTDOWN_CAP_MS } from '../src/indexer.ts'
 import { deriveCollection } from '../src/scope.ts'
@@ -26,7 +26,7 @@ import {
   userEntry,
 } from './harness.ts'
 
-const UVX_PREFIX = ['--from', 'memsearch[onnx]>=0.4.28,<0.5', 'memsearch']
+const UVX_PREFIX = ['--from', 'memsearch[onnx]>=0.4.28,<0.5', '--with', 'tokenizers<1', 'memsearch']
 
 function neverCapSleep(ms: number): Promise<void> {
   return ms >= SHUTDOWN_CAP_MS ? new Promise(() => {}) : Promise.resolve()
@@ -41,7 +41,7 @@ function setup(steps: FakeExecStep[], options: SetupOptions & { store?: boolean 
 }
 
 function indexCalls(calls: RecordedCall[]): RecordedCall[] {
-  return calls.filter((call) => call.args[3] === 'index')
+  return calls.filter((call) => call.args[UVX_SOURCE_ARGS.length + 1] === 'index')
 }
 
 function notified(step: ExecResult): { done: Promise<void>; step: FakeExecStep } {

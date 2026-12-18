@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { formatHitBlock, MEMSEARCH_SPEC, parseSearchHitList, type SearchHit } from './contract.ts'
+import { formatHitBlock, parseSearchHitList, type SearchHit, UVX_SOURCE_ARGS } from './contract.ts'
 import type { CollectionRef } from './scope.ts'
 import type { SidecarProcess, SpawnSidecarFn } from './sidecar.ts'
 
@@ -105,7 +105,7 @@ export function createAutoContext(deps: AutoContextDeps): AutoContext {
 
   function spawn(dir: string): void {
     let readyResolve: () => void = () => {}
-    const proc = deps.spawnSidecar('uvx', ['--from', MEMSEARCH_SPEC, 'python', SIDECAR_SCRIPT], {
+    const proc = deps.spawnSidecar('uvx', [...UVX_SOURCE_ARGS, 'python', SIDECAR_SCRIPT], {
       cwd: dir,
       ...(stateDir === undefined ? {} : { env: { MEMSEARCH_DIR: stateDir } }),
     })

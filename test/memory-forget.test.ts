@@ -3,6 +3,7 @@ import { deepEqual, equal, match, notEqual, ok, rejects } from 'node:assert/stri
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { UVX_SOURCE_ARGS } from '../src/contract.ts'
 import { deriveCollection } from '../src/scope.ts'
 import {
   COMPACT_DAY_FILE,
@@ -100,7 +101,7 @@ test('a chunk_hash removes the entry containing the chunk', async () => {
 
   const { text } = await forget(tool, ctx, { chunk_hash: 'feedface00000000' })
 
-  deepEqual(calls[1]?.args.slice(2), [
+  deepEqual(calls[1]?.args.slice(UVX_SOURCE_ARGS.length), [
     'memsearch',
     'expand',
     '-j',
@@ -321,7 +322,7 @@ test('memory_forget schedules a debounced background reindex', async () => {
   await forget(tool, ctx, { date: '2026-08-13', time: '22:55' })
   await done
 
-  equal(calls.filter((call) => call.args[3] === 'index').length, 1)
+  equal(calls.filter((call) => call.args[UVX_SOURCE_ARGS.length + 1] === 'index').length, 1)
 })
 
 test('memory_forget refreshes the stable snapshot immediately', async () => {
@@ -585,7 +586,7 @@ test('a compact-block forget reindexes and refreshes the stable snapshot', async
 
   ok(!second?.includes('- redis owns the hot cache'))
   ok(second?.includes('- second pass: dropped duplicate notes'))
-  equal(calls.filter((call) => call.args[3] === 'index').length, 1)
+  equal(calls.filter((call) => call.args[UVX_SOURCE_ARGS.length + 1] === 'index').length, 1)
 })
 
 test('no copy of the redacted content survives anywhere under the project root', async () => {
