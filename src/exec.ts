@@ -28,7 +28,6 @@ export const execProcess: ExecFn = (command, args, options) =>
       stdio: ['pipe', 'pipe', 'pipe'],
       timeout: options.timeoutMs,
     })
-    child.stdin.on('error', () => {})
     child.stdin.end(options.input)
     let stdout = ''
     let stderr = ''
@@ -41,10 +40,14 @@ export const execProcess: ExecFn = (command, args, options) =>
       stderr += chunk
     })
     let settled = false
-    child.on('error', (error) => {
+    const fail = (error: Error) => {
       if (settled) return
       settled = true
       reject(error)
+    }
+    child.on('error', fail)
+    child.stdin.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EPIPE') fail(error)
     })
     child.on('close', (exitCode, signal) => {
       if (settled) return
