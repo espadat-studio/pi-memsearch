@@ -377,6 +377,33 @@ test('a chunk_hash inside a compact block removes the whole block', async () => 
   ok(details.removed.includes('- login redirect resolved'))
 })
 
+test('a chunk_hash inside a timed compact block removes the whole block', async () => {
+  const timed = COMPACT_DAY_FILE.replace('## Memory Compact', '## Memory Compact 23:10')
+  const { ctx, memoryDir, tool } = setup([
+    okResult(VERSION_STDOUT),
+    () =>
+      Promise.resolve(
+        okResult(
+          expandJson({
+            end_line: lineOf(timed, '- login redirect resolved'),
+            heading: 'Memory Compact 23:10',
+            source: join(memoryDir, '2026-08-13.md'),
+            start_line: lineOf(timed, '## Memory Compact 23:10'),
+          }),
+        ),
+      ),
+  ])
+  const file = seedDayFile(memoryDir, '2026-08-13', timed)
+
+  const { text } = await forget(tool, ctx, { chunk_hash: 'feedface00000000' })
+
+  const remaining = readFileSync(file, 'utf8')
+  ok(!remaining.includes('- redis owns the hot cache'))
+  ok(remaining.includes('- decided to use redis for the hot cache'), 'entries survive')
+  ok(remaining.includes('- second pass: dropped duplicate notes'), 'the other compact block survives')
+  ok(text.includes('## Memory Compact 23:10'))
+})
+
 test('a chunk stamped with a summary sub-heading removes its whole compact block', async () => {
   const { ctx, memoryDir, tool } = setup([
     okResult(VERSION_STDOUT),

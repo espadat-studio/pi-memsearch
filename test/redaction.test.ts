@@ -178,6 +178,41 @@ test('a same-session entry appended after a compact block is not part of the blo
   ok(!remaining.includes('- condensed'))
 })
 
+test('a compact heading carrying a time is a compact block', () => {
+  const content = '\n## Memory Compact 14:02\n\n- condensed\n'
+
+  const blocks = listCompactBlocks(content)
+
+  deepEqual(blocks.map((block) => [block.start, block.end]), [[2, 5]])
+  equal(blocks[0]?.text, '## Memory Compact 14:02\n\n- condensed')
+})
+
+test('a compact heading with a non-time suffix is not a compact block', () => {
+  deepEqual(listCompactBlocks('\n## Memory Compact notes\n\n- not a summary\n'), [])
+})
+
+test('a same-session entry appended after a timed compact block is not part of the block', () => {
+  const content =
+    '\n## Session 09:00\n\n### 09:00\n<!-- session:s1 turn:t1 transcript:/tmp/a.jsonl -->\n- before compact\n\n\n## Memory Compact 09:15\n\n- condensed\n\n### 09:30\n<!-- session:s1 turn:t2 transcript:/tmp/a.jsonl -->\n- after compact\n\n'
+
+  const blocks = listCompactBlocks(content)
+  const target = blocks[0]
+  ok(target)
+  const remaining = removeCompactBlock(content, target)
+
+  deepEqual(blocks.map((block) => [block.start, block.end]), [[9, 12]])
+  ok(remaining.includes('- after compact'))
+  ok(!remaining.includes('- condensed'))
+})
+
+test('a section stamped with a timed compact heading resolves to its block', () => {
+  const content = '\n## Memory Compact 14:02\n\n- condensed\n'
+
+  const blocks = compactBlocksForSection(content, { end_line: 4, heading: 'Memory Compact 14:02', start_line: 2 })
+
+  deepEqual(blocks.map((block) => block.start), [2])
+})
+
 test('a section window inside a summary sub-heading resolves to its enclosing block', () => {
   const blocks = compactBlocksForSection(COMPACT_DAY_FILE, { end_line: 15, heading: 'Fixes', start_line: 14 })
 
