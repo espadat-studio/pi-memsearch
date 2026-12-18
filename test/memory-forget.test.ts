@@ -12,6 +12,7 @@ import {
   enoentError,
   INDEXED_STDOUT,
   okResult,
+  SUBCOMMAND_AT,
   VERSION_STDOUT,
 } from './fixtures.ts'
 import { type FakeExecStep, prompt, setupExtension } from './harness.ts'
@@ -322,7 +323,7 @@ test('memory_forget schedules a debounced background reindex', async () => {
   await forget(tool, ctx, { date: '2026-08-13', time: '22:55' })
   await done
 
-  equal(calls.filter((call) => call.args[UVX_SOURCE_ARGS.length + 1] === 'index').length, 1)
+  equal(calls.filter((call) => call.args[SUBCOMMAND_AT] === 'index').length, 1)
 })
 
 test('memory_forget refreshes the stable snapshot immediately', async () => {
@@ -586,7 +587,7 @@ test('a compact-block forget reindexes and refreshes the stable snapshot', async
 
   ok(!second?.includes('- redis owns the hot cache'))
   ok(second?.includes('- second pass: dropped duplicate notes'))
-  equal(calls.filter((call) => call.args[UVX_SOURCE_ARGS.length + 1] === 'index').length, 1)
+  equal(calls.filter((call) => call.args[SUBCOMMAND_AT] === 'index').length, 1)
 })
 
 test('no copy of the redacted content survives anywhere under the project root', async () => {

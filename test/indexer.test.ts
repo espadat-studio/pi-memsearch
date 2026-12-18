@@ -3,7 +3,7 @@ import { deepEqual, equal, match, ok, throws } from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { parseIndexedChunks, UVX_SOURCE_ARGS } from '../src/contract.ts'
+import { parseIndexedChunks } from '../src/contract.ts'
 import type { ExecResult } from '../src/exec.ts'
 import { INDEX_DEBOUNCE_MS, SHUTDOWN_CAP_MS } from '../src/indexer.ts'
 import { deriveCollection } from '../src/scope.ts'
@@ -13,6 +13,7 @@ import {
   INDEXED_STDOUT,
   okResult,
   STATS_STDOUT,
+  SUBCOMMAND_AT,
   timeoutResult,
   VERSION_STDOUT,
 } from './fixtures.ts'
@@ -41,7 +42,7 @@ function setup(steps: FakeExecStep[], options: SetupOptions & { store?: boolean 
 }
 
 function indexCalls(calls: RecordedCall[]): RecordedCall[] {
-  return calls.filter((call) => call.args[UVX_SOURCE_ARGS.length + 1] === 'index')
+  return calls.filter((call) => call.args[SUBCOMMAND_AT] === 'index')
 }
 
 function notified(step: ExecResult): { done: Promise<void>; step: FakeExecStep } {

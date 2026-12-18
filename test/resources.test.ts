@@ -70,8 +70,10 @@ test('every memsearch invocation in skill-drafting pins the extension spec', () 
   ok(invocations.length >= 4, 'the skill shows concrete memsearch commands')
   for (const line of invocations)
     ok(line.includes(PINNED_INVOCATION), `memsearch invocation drifted off MEMSEARCH_SPEC: "${line.trim()}"`)
-  for (const [, spec] of body.matchAll(/--from '([^']+)'/g))
+  for (const [, spec, constraint] of body.matchAll(/--from '([^']+)'(?: --with '([^']+)')?/g)) {
     equal(spec, MEMSEARCH_SPEC, 'a prose mention of the spec drifted off MEMSEARCH_SPEC')
+    equal(constraint, TOKENIZERS_CONSTRAINT, 'a prose mention of the spec dropped the tokenizers constraint')
+  }
 })
 
 test('skill-drafting install flow offers the pi destinations and requires approval', () => {
